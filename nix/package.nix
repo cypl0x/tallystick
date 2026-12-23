@@ -19,10 +19,12 @@
       ../c
       ../Tallystick
       ../Tallystick.lean
-      ../Gtk
       ../Gtk.lean
+      ../Panel
+      ../Panel.lean
       ../Main.lean
       ../Tests.lean
+      ../Tasks.lean
       ../test
     ];
   };
