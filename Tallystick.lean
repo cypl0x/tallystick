@@ -11,3 +11,7 @@ import Tallystick.Collect.Http
 import Tallystick.Collect.Claude
 import Tallystick.Text
 import Tallystick.Collect.Run
+import Tallystick.Core.Pace
+import Tallystick.View
+import Tallystick.Demo
+import Tallystick.Waybar
