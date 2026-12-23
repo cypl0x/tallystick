@@ -1,0 +1,15 @@
+#!/bin/sh
+# Speaks as much of `codex app-server` as the collector listens to: a notification nobody
+# asked for, then the replies.
+while IFS= read -r line; do
+  case "$line" in
+    *'"initialize"'*)
+      echo '{"method":"remoteControl/status/changed","params":{"status":"disabled"}}'
+      echo '{"id":1,"result":{"userAgent":"fake-codex/0.180.0"}}'
+      ;;
+    *'account/rateLimits/read'*)
+      echo 'not json at all'
+      echo '{"id":2,"result":{"rateLimits":{"limitId":"codex","planType":"plus","primary":{"usedPercent":99,"windowDurationMins":300,"resetsAt":1798100000},"secondary":null},"rateLimitsByLimitId":{"codex_other":{"limitId":"codex_other","limitName":"GPT-5.6-Sol","planType":null,"primary":{"usedPercent":12,"windowDurationMins":10080,"resetsAt":1798500000},"secondary":null},"codex":{"limitId":"codex","limitName":null,"planType":"plus","primary":{"usedPercent":42,"windowDurationMins":300,"resetsAt":1798100000},"secondary":{"usedPercent":57,"windowDurationMins":10080,"resetsAt":1798500000}}}}}'
+      ;;
+  esac
+done
