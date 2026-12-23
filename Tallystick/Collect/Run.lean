@@ -2,6 +2,7 @@
 Running the collectors and keeping their records where a panel finds them.
 -/
 import Tallystick.Collect.Claude
+import Tallystick.Collect.Codex
 
 namespace Tallystick.Collect
 
@@ -9,7 +10,7 @@ open System (FilePath)
 
 /-- The agents there is a collector for, in the order they are shown. -/
 def collectors : List (String × (Bool → IO Record)) :=
-  [("claude", fun force => Claude.collect force)]
+  [("claude", fun force => Claude.collect force), ("codex", fun force => Codex.collect force)]
 
 def recordPath (id : String) : IO FilePath := return (← usageDir) / s!"{id}.json"
 
