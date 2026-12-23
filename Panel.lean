@@ -39,7 +39,8 @@ structure Options where
   hidden : Bool := false
   /-- An ordinary window, even where the panel could be part of the desktop. -/
   window : Bool := false
-  /-- Stay when the keyboard goes elsewhere. -/
+  /-- Stay when a button is pressed elsewhere, and leave the keyboard to other windows until
+  clicked. -/
   stay : Bool := false
   /-- Never take the keyboard: the panel is for the pointer only, and stays until toggled. -/
   noKeyboard : Bool := false
@@ -62,8 +63,6 @@ structure Ui where
   ids : IO.Ref (List String)
   /-- When the collectors were last started, in milliseconds; 0 once they have answered. -/
   refreshing : IO.Ref Nat
-  /-- When the panel last hid itself because the keyboard left, in milliseconds. -/
-  hiddenAt : IO.Ref Nat
   /-- A redraw is on its way. -/
   pending : IO.Ref Bool
   layered : Bool
@@ -150,11 +149,7 @@ def hide (ui : Ui) : IO Unit := do
 
 def toggle (ui : Ui) : IO Unit := do
   if ← ui.window.isVisible then hide ui
-  else
-    -- A click on the bar takes the keyboard, which hides the panel, and then asks to toggle
-    -- it: that is one wish to hide, not a wish to hide and show.
-    if (← nowMs) - (← ui.hiddenAt.get) < 250 then return
-    «show» ui
+  else «show» ui
 
 def step (ui : Ui) (by_ : Int) : IO Unit := do
   let ids ← ui.ids.get
@@ -194,14 +189,17 @@ def build (opts : Options) : IO Ui := do
   Window.setTitle window "Tallystick"
   let layered := !opts.window && opts.shot.isNone && (← Layer.supported)
   trace s!"layer shell {if layered then "in use" else "not in use"}"
+  -- A popup covers the screen, unseen, so that a press beside the panel reaches it and closes
+  -- it, and it holds the keyboard for as long as it shows. Watching for the keyboard to leave
+  -- instead does not work: where the keyboard follows the pointer it leaves at once.
+  let popup := layered && !opts.stay && !opts.noKeyboard
+  let p := opts.place
   if layered then
     Layer.init window "tallystick" (overlay := true)
-      (keyboard := if opts.noKeyboard then .none else .onDemand)
-    let p := opts.place
+      (keyboard := if opts.noKeyboard then .none else if popup then .exclusive else .onDemand)
     for (edge, on) in [(Layer.Edge.top, p.top), (.bottom, p.bottom), (.left, p.left), (.right, p.right)] do
-      if on then
-        Layer.anchor window edge
-        Layer.margin window edge opts.margin.toUInt32
+      if on || popup then Layer.anchor window edge
+      if on then Layer.margin window edge opts.margin.toUInt32
   else
     Window.setDecorated window opts.shot.isNone
   let root ← column 10
@@ -227,7 +225,7 @@ def build (opts : Options) : IO Ui := do
   let ui : Ui :=
     { opts, window, root, badge, tabs, body, updated, layered
       selected := ← IO.mkRef (opts.agent.getD ""), ids := ← IO.mkRef []
-      refreshing := ← IO.mkRef 0, hiddenAt := ← IO.mkRef 0, pending := ← IO.mkRef false }
+      refreshing := ← IO.mkRef 0, pending := ← IO.mkRef false }
   let again ← button "↻" (refresh ui (force := true))
   again.addClass "quiet"
   again.setFocusable false
@@ -236,12 +234,13 @@ def build (opts : Options) : IO Ui := do
   root.append foot
   Window.setChild window root
   Window.onKey window (key ui)
-  if layered && !opts.stay && !opts.noKeyboard then
-    Window.onActive window fun active => do
-      trace s!"keyboard {if active then "here" else "elsewhere"}"
-      if !active && (← window.isVisible) then
-        ui.hiddenAt.set (← nowMs)
-        hide ui
+  if popup then
+    root.setHalign (if p.right && !p.left then .end else if p.left && !p.right then .start else .center)
+    root.setValign (if p.bottom && !p.top then .end else if p.top && !p.bottom then .start else .center)
+    onClickOutside window root do
+      trace "pressed beside the panel"
+      hide ui
+  Window.onActive window fun active => trace s!"keyboard {if active then "here" else "elsewhere"}"
   unless opts.demo do
     let dir ← usageDir
     IO.FS.createDirAll dir

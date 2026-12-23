@@ -21,13 +21,14 @@ Options of `panel`, for the one being started:
   --place WHERE     top-right (the default), top-left, bottom-right, bottom-left, top, bottom
   --margin PIXELS   the gap to the screen's edge (8)
   --width PIXELS    (380)
-  --stay            stay when the keyboard goes elsewhere
+  --stay            stay when a button is pressed elsewhere; other windows keep the keyboard
   --no-keyboard     never take the keyboard: for the pointer only, stays until toggled
   --window          an ordinary window, even where the panel could sit on the desktop
   --demo            made-up records
   --shot FILE       save a picture of the panel and leave; with --scale N (2)
 
 Keys in the panel: Tab, arrows or 1-9 change the agent, r measures again, Escape hides.
+So does a press of a button anywhere beside it.
 
 Records are kept in $XDG_STATE_HOME/tallystick/usage, one file an agent.
 A style sheet in $XDG_CONFIG_HOME/tallystick/style.css is laid over the built-in one."

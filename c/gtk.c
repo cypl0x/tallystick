@@ -393,6 +393,43 @@ LEAN_EXPORT lean_obj_res tally_gtk_set_can_focus(b_lean_obj_arg w, uint8_t on) {
   return UNIT;
 }
 
+/* ---- clicks beside a widget ---- */
+
+typedef struct {
+  GtkWidget *inner;
+  lean_object *cb;
+} Outside;
+
+static void on_outside_pressed(GtkGestureClick *g, int n_press, double x, double y, gpointer data) {
+  (void)n_press;
+  Outside *o = data;
+  GtkWidget *outer = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(g));
+  GtkWidget *hit = gtk_widget_pick(outer, x, y, GTK_PICK_DEFAULT);
+  if (hit && (hit == o->inner || gtk_widget_is_ancestor(hit, o->inner))) return;
+  call0(o->cb);
+}
+
+static void drop_outside(gpointer data, GClosure *closure) {
+  (void)closure;
+  Outside *o = data;
+  lean_dec(o->cb);
+  g_object_unref(o->inner);
+  g_free(o);
+}
+
+/* onClickOutside (outer inner : @& Widget) (cb : IO Unit) : IO Unit — a press of any button on
+   `outer` that is not on `inner` or something in it. */
+LEAN_EXPORT lean_obj_res tally_gtk_on_click_outside(b_lean_obj_arg outer, b_lean_obj_arg inner, lean_obj_arg cb) {
+  Outside *o = g_new0(Outside, 1);
+  o->inner = g_object_ref(W(inner));
+  o->cb = cb;
+  GtkGesture *g = gtk_gesture_click_new();
+  gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(g), 0);
+  g_signal_connect_data(g, "pressed", G_CALLBACK(on_outside_pressed), o, drop_outside, 0);
+  gtk_widget_add_controller(W(outer), GTK_EVENT_CONTROLLER(g));
+  return UNIT;
+}
+
 /* ---- style ---- */
 
 /* loadCss (css : @& String) (user : Bool): for every window of the display. A sheet loaded as

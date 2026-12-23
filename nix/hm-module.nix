@@ -74,7 +74,7 @@ in
       stay = lib.mkOption {
         type = lib.types.bool;
         default = false;
-        description = "Whether the panel stays when the keyboard goes elsewhere.";
+        description = "Whether the panel stays when a button is pressed beside it, leaving the keyboard to other windows.";
       };
       service = lib.mkOption {
         type = lib.types.bool;

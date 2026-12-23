@@ -68,6 +68,11 @@ opaque onActive (w : @& Widget) (handler : Bool → IO Unit) : IO Unit
 
 end Window
 
+/-- Calls `handler` when a button of the pointer is pressed on `outer` but not on `inner` or
+anything in it. -/
+@[extern "tally_gtk_on_click_outside"]
+opaque onClickOutside (outer : @& Widget) (inner : @& Widget) (handler : IO Unit) : IO Unit
+
 /-- GDK's number for the Escape key. -/
 def keyEscape : UInt32 := 0xff1b
 

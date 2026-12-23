@@ -130,7 +130,9 @@ minutes.
 =show=, =waybar=, =json= and =panel= take =--demo=. =tallystick help= lists every option.
 
 In the panel: =Tab=, the arrows or =1= to =9= change the agent, =r= measures again, =Escape=
-hides. It also hides when the keyboard goes elsewhere, unless started with =--stay=.
+hides. So does a click anywhere beside it: while it shows, the panel holds the keyboard and an
+unseen layer over the screen catches the click. Started with =--stay= it is a plain corner
+surface that stays until toggled and leaves keyboard and clicks to the windows.
 
 ** Waybar
 
