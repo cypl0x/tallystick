@@ -312,10 +312,12 @@ partial def transcripts (dir : FilePath) : IO (Array String) := do
     else if e.path.extension == some "jsonl" then out := out.push e.path.toString
   return out.qsort (· < ·)
 
-/-- The facts of every transcript below `projects`, through the index at `indexPath`. -/
-def scan (projects indexPath : FilePath) : IO (Array (String × FileFacts)) := do
+/-- The facts of every transcript below the directories `projects`, through the index at
+`indexPath`. -/
+def scan (projects : List FilePath) (indexPath : FilePath) : IO (Array (String × FileFacts)) := do
   let index ← loadIndex indexPath
-  let files ← transcripts projects
+  let mut files := #[]
+  for dir in projects do files := files ++ (← transcripts dir)
   let mut out := #[]
   let mut changed := files.size != index.size
   for file in files do

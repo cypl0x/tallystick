@@ -53,6 +53,22 @@ in
           also looked for in the profile of the user and of the system.
         '';
       };
+      claudeDirs = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        default = [ ];
+        example = [ "~/.local/share/transcripts/server/claude/projects" ];
+        description = ''
+          More directories of Claude Code transcripts to count, beside
+          {file}`~/.claude/projects`: those of the same account on other machines, copied here.
+          A transcript that is in two of them is counted once.
+        '';
+      };
+      codexDirs = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        default = [ ];
+        example = [ "~/.local/share/transcripts/server/codex/sessions" ];
+        description = "More directories of Codex rollouts to count, beside {file}`~/.codex/sessions`.";
+      };
     };
 
     panel = {
@@ -114,6 +130,11 @@ in
     home.packages = [ cfg.package ];
 
     xdg.configFile."tallystick/style.css" = lib.mkIf (cfg.style != null) { text = cfg.style; };
+
+    # Read by every run, whoever starts it: the timer, the panel, a click on the bar.
+    xdg.configFile."tallystick/config.json" =
+      lib.mkIf (cfg.collect.claudeDirs != [ ] || cfg.collect.codexDirs != [ ])
+        { text = builtins.toJSON { inherit (cfg.collect) claudeDirs codexDirs; }; };
 
     systemd.user.services.tallystick-collect = lib.mkIf cfg.collect.enable {
       Unit.Description = "Measure agent usage for tallystick";

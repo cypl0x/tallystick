@@ -149,6 +149,26 @@ def claudeTests : TestM Unit := do
   eq "claude partial line read" usedNone 0
   eq "claude partial line replies" cut.replies.size 0
 
+/-- Transcripts of the same account from two machines: every file is read, wherever it is, and
+a transcript that was copied from one to the other is not counted twice. -/
+def rootsTests : TestM Unit := do
+  let dir ← IO.FS.createTempDir
+  let here := dir / "here" / "projects" / "p"
+  let there := dir / "there" / "projects" / "p"
+  IO.FS.createDirAll here
+  IO.FS.createDirAll there
+  IO.FS.writeFile (here / "main.jsonl") (claudeLines ++ "\n")
+  IO.FS.writeFile (there / "main.jsonl") (claudeLines ++ "\n")
+  IO.FS.writeFile (there / "fork.jsonl") (claudeFork ++ "\n")
+  let index := dir / "index.json"
+  let one ← Claude.scan [dir / "here" / "projects"] index
+  let both ← Claude.scan [dir / "here" / "projects", dir / "there" / "projects"] index
+  eq "roots: one directory" one.size 1
+  eq "roots: both directories" both.size 3
+  eq "roots: a copy adds no reply" (Claude.dedupe both).size 4
+  eq "roots: a directory that is not there" (← Claude.scan [dir / "here" / "projects", dir / "nowhere"] index).size 1
+  IO.FS.removeDirAll dir
+
 def claudeLimitTests : TestM Unit := do
   let some answer ← readJson? "test/fixtures/claude-usage.json"
     | check "claude usage fixture is readable" false
@@ -374,7 +394,7 @@ def main (args : List String) : IO UInt32 := do
     | .error e => IO.println s!"error: {e}"
     return 0
   let tests : TestM Unit := do
-    jsonTests; timeTests; sysTests; claudeTests; claudeLimitTests; incrementalTests; codexTests
+    jsonTests; timeTests; sysTests; claudeTests; rootsTests; claudeLimitTests; incrementalTests; codexTests
     codexServerTests; recordTests; viewTests
   let (_, tally) ← tests.run {}
   for f in tally.failed do IO.eprintln s!"FAIL {f}"

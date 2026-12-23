@@ -63,6 +63,26 @@ def readJson? (path : FilePath) (shape : Shape := .all) : IO (Option Json) := do
     | .error _ => return none
   catch _ => return none
 
+/-- The settings, `$XDG_CONFIG_HOME/tallystick/config.json`; nothing when there is no such
+file. Every run reads them, whoever started it: the timer, the panel, a click on the bar. -/
+def settings : IO (Option Json) := do
+  readJson? ((← xdg "XDG_CONFIG_HOME" ".config") / "tallystick" / "config.json")
+
+/-- More directories of transcripts: those of the same account on other machines, copied
+here. They are named in the settings under `key`, as a list, and in the environment variable
+`var`, with colons between them. `~/` is the home directory; other relative paths and empty
+entries are left out. -/
+def moreDirs (key var : String) : IO (List FilePath) := do
+  let fromSettings := match (← settings).bind (·.get? key) with
+    | some (.arr items) => items.toList.filterMap Json.str?
+    | _ => []
+  let fromEnv := ((← IO.getEnv var).getD "").splitOn ":"
+  let home ← home
+  return (fromSettings ++ fromEnv).filterMap fun d =>
+    if d.startsWith "/" then some ⟨d⟩
+    else if d.startsWith "~/" then some (home / (d.drop 2).toString)
+    else none
+
 /-- Whether `needle` occurs in `s`. -/
 def contains (s needle : String) : Bool :=
   let hay := s.toUTF8

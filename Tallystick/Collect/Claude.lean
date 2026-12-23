@@ -241,7 +241,7 @@ def collect (force : Bool := false) : IO Record := do
   let zone ← localZone
   let now ← now
   let today := Day.ofEpoch now (zone now)
-  let files ← scan (dir / "projects") ((← cacheDir) / "claude-index.json")
+  let files ← scan ((dir / "projects") :: (← moreDirs "claudeDirs" "TALLYSTICK_CLAUDE_DIRS")) ((← cacheDir) / "claude-index.json")
   let summary := Summary.ofRows (rows files zone today) today
   let login ← readLogin dir
   let view ← limits login force

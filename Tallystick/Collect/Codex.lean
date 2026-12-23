@@ -219,7 +219,7 @@ partial def rollouts (dir : FilePath) : IO (Array String) := do
 
 /-- The facts of every rollout below `sessions`, through the index at `indexPath`: a rollout
 that has not changed is not read again. -/
-def scan (sessions indexPath : FilePath) : IO (Array (String × FileFacts)) := do
+def scan (sessions : List FilePath) (indexPath : FilePath) : IO (Array (String × FileFacts)) := do
   let kept : Std.HashMap String FileFacts ← do
     match ← readJson? indexPath with
     | some j =>
@@ -232,7 +232,8 @@ def scan (sessions indexPath : FilePath) : IO (Array (String × FileFacts)) := d
             | none => idx
         | _ => pure {}
     | none => pure {}
-  let files ← rollouts sessions
+  let mut files := #[]
+  for dir in sessions do files := files ++ (← rollouts dir)
   let mut out := #[]
   let mut changed := files.size != kept.size
   for file in files do
@@ -462,7 +463,7 @@ def collect (force : Bool := false) : IO Record := do
   let zone ← localZone
   let now ← now
   let today := Day.ofEpoch now (zone now)
-  let files ← scan (dir / "sessions") ((← cacheDir) / "codex-index.json")
+  let files ← scan ((dir / "sessions") :: (← moreDirs "codexDirs" "TALLYSTICK_CODEX_DIRS")) ((← cacheDir) / "codex-index.json")
   let summary := Summary.ofRows (rows files zone) today
   let view ← limits force
   return {

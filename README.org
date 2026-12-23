@@ -202,7 +202,7 @@ these, since there is no input left that could fail one:
 - *Cached tokens are not counted twice* where a service reports them inside the input:
   =ofInclusive_total= in [[file:Tallystick/Core/Tokens.lean][Tokens.lean]].
 
-What meets the world is tested instead, 152 checks in [[file:Tests.lean][Tests.lean]]: the JSON parser, the formats
+What meets the world is tested instead, 156 checks in [[file:Tests.lean][Tests.lean]]: the JSON parser, the formats
 of the transcripts, files that grow while they are read, the answers of the services (recorded
 ones), and a stand-in for Codex that speaks its protocol.
 
@@ -222,6 +222,24 @@ enough about the file to notice when it was replaced instead of appended to. JSO
 by a parser of its own that builds only the fields a caller names and skips the rest, which is
 most of why a cold start is quick. It also keeps the program free of Lean's compiler libraries,
 which would make the binary 156 MB.
+
+** More than one machine
+
+The limits belong to the account, so they are the same wherever they are asked. The tokens are
+counted from files, and those are only this machine's. To count what the same account used
+elsewhere, copy the transcripts here, with =rsync= or whatever you sync with, and name the
+directories in =~/.config/tallystick/config.json= (or in =collect.claudeDirs= and
+=collect.codexDirs= of the home-manager module):
+
+#+begin_src json
+{
+  "claudeDirs": ["~/.local/share/transcripts/server/claude/projects"],
+  "codexDirs": ["~/.local/share/transcripts/server/codex/sessions"]
+}
+#+end_src
+
+A transcript that is in two directories is counted once. =rsync --inplace= keeps a file's
+identity when it grows, so that only what was appended is read again.
 
 The GTK bindings ([[file:Gtk.lean][Gtk.lean]], [[file:c/gtk.c][c/gtk.c]]) cover what a panel needs and no more: windows, the
 layer shell, boxes, labels, meters, buttons, style sheets, timers, file watching, and saving a
