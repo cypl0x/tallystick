@@ -40,7 +40,10 @@ def shots : IO Bool := do
   IO.FS.createDirAll "doc/img"
   let a ← shot "panel-claude"
   let b ← shot "panel-codex" #["--agent", "codex"]
-  return a && b
+  -- Both, side by side, for the README.
+  let c ← run "rsvg-convert" #["--output", "doc/img/panels.png", "doc/panels.svg"]
+  if c then say "wrote doc/img/panels.png"
+  return a && b && c
 
 def social : IO Bool := do
   let ok ← run "rsvg-convert" #["--width", "1280", "--height", "640", "--output", "doc/img/social.png", "doc/social.svg"]

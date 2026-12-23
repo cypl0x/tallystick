@@ -66,6 +66,11 @@ structure Ui where
   pending : IO.Ref Bool
   layered : Bool
 
+/-- Says what happens on standard error when `TALLYSTICK_DEBUG` is set: for finding out why a
+panel does not behave on some compositor. -/
+def trace (text : String) : IO Unit := do
+  if (← IO.getEnv "TALLYSTICK_DEBUG").isSome then IO.eprintln s!"tallystick: {text}"
+
 def records (opts : Options) : IO (List Record) := do
   if opts.demo then return Demo.records (← now) (← localZone) else loadRecords
 
@@ -129,6 +134,7 @@ def refresh (ui : Ui) (force : Bool := false) : IO Unit := do
 def staleAfter : Int := 120
 
 def «show» (ui : Ui) : IO Unit := do
+  trace "show"
   render ui
   Window.present ui.window
   if !ui.opts.demo then
@@ -136,7 +142,9 @@ def «show» (ui : Ui) : IO Unit := do
     let now ← now
     if rs.isEmpty || rs.any (fun r => now - r.updatedAt > staleAfter) then refresh ui
 
-def hide (ui : Ui) : IO Unit := ui.window.setVisible false
+def hide (ui : Ui) : IO Unit := do
+  trace "hide"
+  ui.window.setVisible false
 
 def toggle (ui : Ui) : IO Unit := do
   if ← ui.window.isVisible then hide ui
@@ -155,6 +163,7 @@ def step (ui : Ui) (by_ : Int) : IO Unit := do
   render ui
 
 def key (ui : Ui) (code : UInt32) : IO Bool := do
+  trace s!"key {code}"
   -- Escape, q
   if code == keyEscape || code == 0x71 then
     if ui.layered then hide ui else quit
@@ -182,6 +191,7 @@ def build (opts : Options) : IO Ui := do
   window.addClass "tallystick"
   Window.setTitle window "Tallystick"
   let layered := !opts.window && opts.shot.isNone && (← Layer.supported)
+  trace s!"layer shell {if layered then "in use" else "not in use"}"
   if layered then
     Layer.init window "tallystick" (overlay := true) (keyboard := .onDemand)
     let p := opts.place
@@ -225,6 +235,7 @@ def build (opts : Options) : IO Ui := do
   Window.onKey window (key ui)
   if layered && !opts.stay then
     Window.onActive window fun active => do
+      trace s!"keyboard {if active then "here" else "elsewhere"}"
       if !active && (← window.isVisible) then
         ui.hiddenAt.set (← nowMs)
         hide ui

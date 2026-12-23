@@ -1,0 +1,284 @@
+#+title: tallystick: agent usage at a glance
+
+How much of the week is left? Will this session last until the work is done? Which model ate
+Tuesday? The answers exist, a slash command and a web page away, and so they are never looked
+at until a limit is hit in the middle of something.
+
+tallystick puts them one click from the status bar: a small panel with the limits of [[https://claude.com/claude-code][Claude Code]]
+and [[https://github.com/openai/codex][Codex]], where each is heading, and the tokens by day and by model. It is one program,
+written in [[https://lean-lang.org][Lean 4]], with its own bindings to GTK 4.
+
+[[file:doc/img/panels.png]]
+
+The pictures are of the real panel, showing made-up records: =tallystick panel --demo=.
+
+It is new, and so far one person has used it, on one machine. See [[#limitations][Limitations]] before you
+rely on it.
+
+* What it shows
+
+*Limits, as the service counts them.* The session and weekly windows, and the windows of single
+models, come from the same place the agent's own =/usage= reads, not from an estimate made of
+local logs. A meter turns yellow at 75% and red at 90%.
+
+*Pace.* A percentage alone does not say whether to slow down: 60% is fine on the last day of the
+week and alarming on the second. Beside each limit stands where it ends if you go on as you have
+since the window began: =on pace for 89%=, or, when it will not last, =runs out in 1d 6h=.
+
+*Tokens by day and by model*, from the agent's own transcripts on this machine. Nothing is
+uploaded anywhere to count them. A reply that a transcript holds several times, as happens when
+a conversation is resumed or forked, is counted once; counting every line would have shown 2.45
+times the real number on the author's machine.
+
+*What is wrong, when something is.* Not signed in, sign-in expired, limits not answered just
+now: the panel says which, says what to do, and keeps showing the last numbers it had, marked
+with their age.
+
+*The same on the bar and in the terminal.* =tallystick waybar= prints the object a Waybar
+module reads, =tallystick show= draws the records as text:
+
+#+begin_example
+Claude Code  ·  Max 20x
+
+LIMITS
+  Session          ━━━━━━━━━━──────────────   42%  resets in 2h 47m
+  Weekly           ━━━━━━━━━━━━━━━─────────   61%  resets in 2d 5h
+  Fable Weekly     ━━━━━━━━━━━━━━━━━━━─────   79%  resets in 2d 5h
+
+TOKENS BY DAY
+  Tue              ━━━━━━━━━━━━━━━━━━━─────    93.4M
+  Wed              ━━━━━━━━━━━━━━━━━━━━━━━━   121.0M
+  Today            ━━━━━━━━━───────────────    47.6M
+#+end_example
+
+* Why another one
+
+- *It is small and it is quick.* One binary of 7.5 MB. The bar's module answers in 50 ms. A first
+  reading of 296 MB of transcripts takes 1.7 s; after that only what was appended is read, and a
+  measurement takes a fraction of a second.
+- *It needs no shell around it.* The panel is a layer surface of its own. It sits beside Waybar,
+  on Hyprland, Sway, niri, river or any compositor with a layer shell, and is an ordinary window
+  elsewhere.
+- *Some of it cannot be wrong.* See [[#proofs][below]].
+- *It is polite.* The services are asked at most once a minute, a refusal is obeyed for as long
+  as it says, and the answer before it is kept. Your token is read where the agent keeps it,
+  sent to the service that issued it and to nobody else, and never written or logged.
+- *It speaks a format that exists.* The records are those of [[https://github.com/basecamp/omarchy][Omarchy]]'s agents panel, so its
+  panel can show tallystick's records and tallystick's panel its collectors' records.
+
+* Try it
+
+With [[https://nixos.org][Nix]], nothing to install:
+
+#+begin_src sh
+nix run github:cypl0x/tallystick -- panel --demo     # the panel, with made-up records
+nix run github:cypl0x/tallystick -- collect          # measure
+nix run github:cypl0x/tallystick -- show             # look
+#+end_src
+
+* Install
+
+** With home-manager
+
+#+begin_src nix
+# flake.nix
+inputs.tallystick.url = "github:cypl0x/tallystick";
+
+# home-manager configuration
+{
+  imports = [ inputs.tallystick.homeManagerModules.default ];
+
+  programs.tallystick = {
+    enable = true;
+    # All optional; these are the defaults.
+    collect.interval = "5min";     # a systemd user timer measures in the background
+    panel.place = "top-right";
+    panel.margin = 8;
+    # style = '':root { --ts-accent: #c678dd; }'';
+  };
+}
+#+end_src
+
+=config.programs.tallystick.toggleCommand= is the command that shows or hides the panel, for a
+key binding or a click on the bar. The flake also has =packages.default= and =overlays.default=.
+
+** Without Nix
+
+Lean 4.37 ([[https://lean-lang.org/install/][elan]] reads the version from =lean-toolchain=), a C compiler, =pkg-config=, and the
+development files of GTK 4 and [[https://github.com/wmww/gtk4-layer-shell][gtk4-layer-shell]]. =curl= at run time.
+
+#+begin_src sh
+lake build
+install -Dm755 .lake/build/bin/tallystick ~/.local/bin/tallystick
+#+end_src
+
+Then let something run =tallystick collect= every few minutes: a systemd timer, cron, or
+nothing at all, since showing the panel measures too when the records are older than two
+minutes.
+
+* Use
+
+| Command                            | Does                                                  |
+|------------------------------------+-------------------------------------------------------|
+| =tallystick collect [AGENT...]=    | reads usage and limits, writes the records            |
+| =tallystick panel=                 | the panel; started again, it shows the one that runs  |
+| =tallystick panel --toggle=        | shows it, or hides it                                 |
+| =tallystick show [AGENT...]=       | the records, on the terminal                          |
+| =tallystick waybar [AGENT]=        | one record, as a Waybar module reads it               |
+| =tallystick json [AGENT...]=       | the records, as JSON                                  |
+
+=show=, =waybar=, =json= and =panel= take =--demo=. =tallystick help= lists every option.
+
+In the panel: =Tab=, the arrows or =1= to =9= change the agent, =r= measures again, =Escape=
+hides. It also hides when the keyboard goes elsewhere, unless started with =--stay=.
+
+** Waybar
+
+#+begin_src jsonc
+"custom/agents": {
+  "exec": "tallystick waybar claude",
+  "return-type": "json",
+  "interval": 30,
+  "format": "󰧑 {}",
+  "on-click": "tallystick panel --toggle",
+  "on-click-right": "tallystick collect --force"
+}
+#+end_src
+
+The text is =5h 42% · 7d 61%=. The classes are the agent, then =ok=, =warning= or =critical=,
+and =stale= when the limits could not be asked:
+
+#+begin_src css
+#custom-agents.warning  { color: #ecbe7b; }
+#custom-agents.critical { color: #ff6c6b; }
+#custom-agents.stale    { opacity: 0.6; }
+#+end_src
+
+** Hyprland
+
+#+begin_src conf
+bind = SUPER, U, exec, tallystick panel --toggle
+#+end_src
+
+The layer's name, for rules, is =tallystick=.
+
+** Looks
+
+The colours are those of doom-one. A style sheet in =~/.config/tallystick/style.css= is laid
+over the built-in one; every colour is a variable and every part has a class, so a few lines go
+a long way:
+
+#+begin_src css
+:root {
+  --ts-bg: #1e1e2e;
+  --ts-accent: #cba6f7;
+  --ts-radius: 6px;
+}
+#+end_src
+
+The built-in sheet, with all variables and classes, is [[file:Panel/Style.lean][Panel/Style.lean]].
+
+* Proved, not hoped
+:PROPERTIES:
+:CUSTOM_ID: proofs
+:END:
+
+Lean is a programming language and a proof checker in one. Where a property of the program
+could be stated, it was, and the compiler checks the proof on every build. There is no test for
+these, since there is no input left that could fail one:
+
+- *Nothing is lost between the transcripts and the chart.* Grouping usage by model keeps the
+  total, in every kind of token: =byModel_conserves= in [[file:Tallystick/Core/Stats.lean][Stats.lean]]. One day never shows more
+  than everything: =dayTotal_le=.
+- *The week is seven days*, ending today, whatever the date: =week_length=, =week_eq= in
+  [[file:Tallystick/Core/Time.lean][Time.lean]].
+- *A meter cannot overflow.* A share is a number of ten-thousandths with a proof that it is at
+  most 10000 inside it; one that is out of range cannot be built. So =percent_le= (never more
+  than 100%) and =remaining_add= (used and left make the whole) in [[file:Tallystick/Core/Fraction.lean][Fraction.lean]].
+- *More use never looks calmer*: =severity_mono= in [[file:Tallystick/Core/Pace.lean][Pace.lean]]. And a projection is never below
+  what is used already: =pace_ge_used=.
+- *Cached tokens are not counted twice* where a service reports them inside the input:
+  =ofInclusive_total= in [[file:Tallystick/Core/Tokens.lean][Tokens.lean]].
+
+What meets the world is tested instead, 152 checks in [[file:Tests.lean][Tests.lean]]: the JSON parser, the formats
+of the transcripts, files that grow while they are read, the answers of the services (recorded
+ones), and a stand-in for Codex that speaks its protocol.
+
+* How it works
+
+=tallystick collect= writes one record per agent to =~/.local/state/tallystick/usage=. The
+panel, the bar module and the terminal view only read records. The panel watches the directory
+and redraws when a record changes.
+
+| Agent       | Limits from                                         | Tokens from                           |
+|-------------+-----------------------------------------------------+---------------------------------------|
+| Claude Code | the usage endpoint of its OAuth sign-in             | =~/.claude/projects/**/*.jsonl=       |
+| Codex       | =codex app-server=, asked =account/rateLimits/read= | =~/.codex/sessions/**/rollout-*.jsonl= |
+
+Transcripts are read incrementally: per file, the place reading stopped is remembered, with
+enough about the file to notice when it was replaced instead of appended to. JSON is parsed
+by a parser of its own that builds only the fields a caller names and skips the rest, which is
+most of why a cold start is quick. It also keeps the program free of Lean's compiler libraries,
+which would make the binary 156 MB.
+
+The GTK bindings ([[file:Gtk.lean][Gtk.lean]], [[file:c/gtk.c][c/gtk.c]]) cover what a panel needs and no more: windows, the
+layer shell, boxes, labels, meters, buttons, style sheets, timers, file watching, and saving a
+widget as a picture. They know nothing of tallystick.
+
+* Limitations
+:PROPERTIES:
+:CUSTOM_ID: limitations
+:END:
+
+- *New.* Written in December 2026. Used by one person, on NixOS with Hyprland and Waybar.
+  Other compositors with a layer shell should work and have not been tried. GNOME has no layer
+  shell; there the panel is an ordinary window.
+- *Codex's limits have not been seen live.* The author's Codex is not signed in. The request
+  follows the schema Codex generates for its own protocol, and is tested against a stand-in;
+  token counts from Codex's files are checked against real ones.
+- *The endpoints are nobody's promise.* Neither service documents how its own client asks for
+  its limits. If one changes, tallystick says that the limits could not be read and keeps
+  counting tokens.
+- *About 5% of Claude Code's lifetime tokens are missing*, nearly all of them of the small model
+  that names sessions and the like. They are in no reply of a transcript, only in a summary
+  line whose accounting is not implemented yet. Limits are not affected.
+- *Two agents.* A collector is a function from nothing to a record; OpenCode and others are
+  wanted.
+- Linux only.
+
+Bug reports are welcome, most of all from other compositors.
+
+* Development
+
+Inside =nix develop=:
+
+| Command                 | Does                                                   |
+|-------------------------+--------------------------------------------------------|
+| =lake build=            | the program, with every proof checked                  |
+| =lake test=             | the tests                                              |
+| =lake exe tasks shots=  | the pictures again, in a headless compositor           |
+| =lake exe tasks social= | the social preview, from =doc/social.svg=              |
+| =nix flake check=       | the package, tests included                            |
+
+=TALLYSTICK_DEBUG=1 tallystick panel= says on standard error what the panel does and what the
+compositor tells it.
+
+** How this was made
+
+Most of the code was written by an AI coding assistant, Claude, directed and reviewed by the
+author. Commits it took part in say so in a =Co-Authored-By= line. That is a reason for caution
+as much as any other new project is: the proofs, the tests and the pictures are there so that
+claims can be checked rather than believed.
+
+* Credits
+
+- [[https://github.com/basecamp/omarchy][Omarchy]], whose agents panel this is modelled on, and whose collectors were the reference
+  for what to read and how to count it. The record format is theirs.
+- [[https://lean-lang.org][Lean]], by the Lean FRO and its contributors.
+- [[https://gtk.org][GTK]] and [[https://github.com/wmww/gtk4-layer-shell][gtk4-layer-shell]].
+- The [[https://en.wikipedia.org/wiki/Tally_stick][tally stick]]: a notched piece of wood, split in two so that neither party could change
+  the count alone. In use for some thousands of years before anyone counted tokens.
+
+* License
+
+MIT, see [[file:LICENSE][LICENSE]].

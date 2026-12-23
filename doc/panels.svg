@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The two pictures of the panel side by side, for the README. `lake exe tasks shots`
+     renders it to doc/img/panels.png. -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="1568" height="1272" viewBox="0 0 1568 1272">
+  <image x="0" y="0" width="760" height="1272" xlink:href="img/panel-claude.png"/>
+  <image x="808" y="0" width="760" height="1030" xlink:href="img/panel-codex.png"/>
+</svg>

@@ -118,7 +118,7 @@ static int on_local_options(GApplication *app, GVariantDict *opts, gpointer data
     return 0;
   }
   /* Nothing is running: asking it to go away is done already; anything else starts it. */
-  if (g_str_equal(action, "quit")) return 0;
+  if (g_str_equal(action, "quit") || g_str_equal(action, "hide")) return 0;
   return -1;
 }
 
