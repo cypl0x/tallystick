@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The social preview of the repository, 1280x640. `lake exe tasks social` renders it to
+     doc/img/social.png. The panels are real pictures of the program, made by
+     `lake exe tasks shots` from made-up records. -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="1280" height="640" viewBox="0 0 1280 640">
+  <defs>
+    <filter id="shadow" x="-20%" y="-10%" width="140%" height="130%">
+      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#000" flood-opacity="0.6"/>
+    </filter>
+  </defs>
+
+  <rect width="1280" height="640" fill="#1c1f24"/>
+  <rect x="0" y="0" width="1280" height="6" fill="#51afef"/>
+
+  <!-- A tally: four notches and the stroke that makes them five. -->
+  <g stroke="#51afef" stroke-width="7" stroke-linecap="round">
+    <line x1="64" y1="62" x2="64" y2="114"/>
+    <line x1="80" y1="62" x2="80" y2="114"/>
+    <line x1="96" y1="62" x2="96" y2="114"/>
+    <line x1="112" y1="62" x2="112" y2="114"/>
+    <line x1="52" y1="104" x2="124" y2="72" stroke="#98be65"/>
+  </g>
+
+  <g font-family="Maple Mono NF" fill="#bbc2cf">
+    <text x="146" y="114" font-size="72" font-weight="bold" fill="#ffffff">tallystick</text>
+    <text x="58" y="178" font-size="30" fill="#51afef">Agent usage at a glance</text>
+    <g font-size="22">
+      <text x="58" y="258"><tspan fill="#98be65">✓</tspan> Claude Code and Codex limits</text>
+      <text x="58" y="304"><tspan fill="#98be65">✓</tspan> Pace: will the week last?</text>
+      <text x="58" y="350"><tspan fill="#98be65">✓</tspan> Tokens by day and by model</text>
+      <text x="58" y="396"><tspan fill="#98be65">✓</tspan> Sums proved to add up</text>
+    </g>
+  </g>
+
+  <!-- Codex behind, Claude Code in front; both run off the bottom edge. -->
+  <g opacity="0.55">
+    <rect x="612" y="168" width="330" height="447" rx="12" fill="#282c34" filter="url(#shadow)"/>
+    <svg x="612" y="168" width="330" height="472" viewBox="0 0 760 1087" preserveAspectRatio="xMinYMin slice">
+      <image width="760" height="1030" xlink:href="img/panel-codex.png"/>
+    </svg>
+  </g>
+  <rect x="852" y="44" width="380" height="640" rx="15" fill="#282c34" filter="url(#shadow)"/>
+  <svg x="852" y="44" width="380" height="596" viewBox="0 0 760 1192" preserveAspectRatio="xMinYMin slice">
+    <image width="760" height="1272" xlink:href="img/panel-claude.png"/>
+  </svg>
+
+  <g font-family="Maple Mono NF" font-size="20">
+    <text x="58" y="548" fill="#bbc2cf">Lean 4 and GTK 4, for Waybar and friends</text>
+    <text x="58" y="586" fill="#5b6268">github.com/cypl0x/tallystick · MIT</text>
+  </g>
+</svg>
