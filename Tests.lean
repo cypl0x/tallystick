@@ -290,6 +290,81 @@ def sysTests : TestM Unit := do
   eq "file size" (← Sys.fileId path).size 10
   IO.FS.removeDirAll dir
 
+/-! ## What the panel says -/
+instance : ToString Pace where
+  toString p := s!"{p.projected}/{p.runsOutIn}"
+
+
+def viewTests : TestM Unit := do
+  eq "grouped small" (grouped 999) "999"
+  eq "grouped thousand" (grouped 1000) "1,000"
+  eq "grouped large" (grouped 1636204118) "1,636,204,118"
+  eq "grouped zero" (grouped 0) "0"
+  eq "counted one" (counted 1 "prompt") "1 prompt"
+  eq "counted many" (counted 1846 "prompt") "1,846 prompts"
+  let utc : Zone := fun _ => 0
+  let berlin : Zone := fun _ => 3600
+  -- 2026-12-26T00:00:00Z is a Saturday.
+  let reset : Moment := (Moment.ofIso? "2026-12-26T00:00:00Z").getD 0
+  eq "clock utc" (clock reset utc) "Sat 26 Dec, 00:00"
+  eq "clock east of it" (clock reset berlin) "Sat 26 Dec, 01:00"
+  eq "clock the evening before" (clock (reset - 60) utc) "Fri 25 Dec, 23:59"
+  -- Severity turns at 75 and 90.
+  eq "severity below" (Fraction.clamp 7499).severity.name "ok"
+  eq "severity warning" (Fraction.clamp 7500).severity.name "warning"
+  eq "severity still warning" (Fraction.clamp 8999).severity.name "warning"
+  eq "severity critical" (Fraction.clamp 9000).severity.name "critical"
+  -- Pace: half a week gone, 30% used, heads for 60%.
+  let week := 7 * 86400
+  eq "pace on track" (pace (Fraction.clamp 3000) week (week / 2)) (some { projected := 6000 })
+  -- Half gone and 80% used: the rest lasts an eighth of the window.
+  eq "pace runs out" (pace (Fraction.clamp 8000) week (week / 2))
+    (some { projected := 16000, runsOutIn := some (week / 8) })
+  eq "pace too early" (pace (Fraction.clamp 500) week (week - 3600)) none
+  eq "pace unused" (pace Fraction.none week (week / 2)) none
+  eq "pace overdue" (pace (Fraction.clamp 3000) week (-5)) none
+  eq "pace longer than its window" (pace (Fraction.clamp 3000) week (week + 5)) none
+  -- The demo records, as the panel words them.
+  let now : Moment := reset - 2 * 86400 - 5 * 3600
+  let claude := Demo.claude now (Day.ofEpoch now)
+  let v := View.of claude now utc
+  eq "view limits" (v.limits.map (·.name)) ["Session", "Weekly", "Fable Weekly"]
+  eq "view percent" (v.limits.map (·.percent)) ["42%", "61%", "79%"]
+  eq "view severity" (v.limits.map (·.severity.name)) ["ok", "ok", "warning"]
+  eq "view detail" ((v.limits.map (·.detail))[1]!) "resets in 2d 5h · on pace for 89%"
+  eq "view runs out" ((v.limits.map (·.detail))[2]!) "resets in 2d 5h · runs out in 1d 6h"
+  eq "view days" v.days.length 7
+  eq "view marks today" (v.days.map (·.marked)) [false, false, false, false, false, false, true]
+  eq "view tallest day" ((v.days.map (·.share.bp)).foldl max 0) 10000
+  eq "view empty day" ((v.days.map (·.amount))[3]!) ""
+  eq "view models" (v.models.map (·.name)) ["Fable 5.2", "Opus 5.6", "Sonnet 5.6", "Haiku 5.5"]
+  eq "view totals" v.totals "2.9B tokens · 1,846 prompts · 212 sessions · 58 days"
+  eq "view updated" v.updated "updated just now"
+  eq "view overall severity" v.severity.name "warning"
+  -- More models than rows: the rest share one.
+  let many := (List.range 8).map fun i => (s!"m{i}", ({ input := 100 * (8 - i) } : Tokens))
+  let bars := View.modelBars many
+  eq "model rows" bars.length (View.modelRows + 1)
+  eq "model rest" (bars.getLast?.map (·.name)) (some "3 more")
+  eq "model rest amount" (bars.getLast?.map (·.amount)) (some "600")
+  -- Waybar reads one object; it has to survive our own parser.
+  let bar := Waybar.render claude now utc
+  let back := parse! bar.render
+  eq "waybar text" (back.strAt? ["text"]) (some "5h 42% · 7d 61%")
+  eq "waybar percentage" (back.natAt? ["percentage"]) (some 79)
+  eq "waybar alt" (back.strAt? ["alt"]) (some "warning")
+  eq "waybar classes" ((back.get? "class").map (·.render)) (some "[\"claude\",\"warning\"]")
+  check "waybar tooltip names the limits" (contains ((back.strAt? ["tooltip"]).getD "") "Fable Weekly: 79%")
+  let out := Demo.signedOut now (Day.ofEpoch now)
+  eq "waybar without limits" (Waybar.text out) "–"
+  eq "waybar stale class" (((parse! (Waybar.render out now utc).render).get? "class").map (·.render))
+    (some "[\"opencode\",\"ok\",\"stale\"]")
+  eq "notice" (View.of out now utc).notice (some ("Waiting for auth", "Sign in to show your limits."))
+  -- A demo record written and read back says the same.
+  let again := (Record.ofJson? (parse! (toJson claude).render)).map (View.of · now utc)
+  eq "demo round trip" (again.map (·.totals)) (some v.totals)
+  eq "demo round trip limits" (again.map (·.limits.map (·.detail))) (some (v.limits.map (·.detail)))
+
 def main (args : List String) : IO UInt32 := do
   if args == ["--ask-codex"] then
     match ← Codex.askLimits with
@@ -300,7 +375,7 @@ def main (args : List String) : IO UInt32 := do
     return 0
   let tests : TestM Unit := do
     jsonTests; timeTests; sysTests; claudeTests; claudeLimitTests; incrementalTests; codexTests
-    codexServerTests; recordTests
+    codexServerTests; recordTests; viewTests
   let (_, tally) ← tests.run {}
   for f in tally.failed do IO.eprintln s!"FAIL {f}"
   IO.println s!"{tally.passed} passed, {tally.failed.size} failed"
