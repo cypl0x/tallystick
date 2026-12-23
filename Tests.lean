@@ -167,6 +167,37 @@ def rootsTests : TestM Unit := do
   eq "roots: both directories" both.size 3
   eq "roots: a copy adds no reply" (Claude.dedupe both).size 4
   eq "roots: a directory that is not there" (← Claude.scan [dir / "here" / "projects", dir / "nowhere"] index).size 1
+  -- A mirror: its rows are kept, and say the same as the replies they were made of.
+  let zone : Zone := fun _ => 3600
+  let today := Day.ofCivil 2026 12 23
+  let full := Claude.rows one zone today
+  let small := Claude.compact full
+  let whole := Summary.ofRows full today
+  let kept := Summary.ofRows small today
+  check "mirror: fewer rows" (small.length < full.length)
+  eq "mirror: same tokens" kept.totalTokens whole.totalTokens
+  eq "mirror: same today" kept.todayTokens whole.todayTokens
+  eq "mirror: same prompts" kept.totalPrompts whole.totalPrompts
+  eq "mirror: same sessions" kept.totalSessions whole.totalSessions
+  eq "mirror: same days" (kept.recent.map (·.2)) (whole.recent.map (·.2))
+  eq "mirror: same models" (kept.models.map fun (m, t) => (m, t.total)) (whole.models.map fun (m, t) => (m, t.total))
+  eq "mirror: rows survive being written" (small.filterMap (Claude.rowOfJson? ∘ Claude.rowJson)).length small.length
+  let cache := dir / "cache"
+  let mirror := dir / "there" / "projects"
+  let first ← Claude.mirrorRows mirror cache {} "s" zone today
+  eq "mirror: read" (Summary.ofRows first today).totalTokens
+    (Summary.ofRows (Claude.rows (← Claude.scan [mirror] index) zone today) today).totalTokens
+  -- Asked again with no file changed, the kept rows answer.
+  let again ← Claude.mirrorRows mirror cache {} "s" zone today
+  eq "mirror: kept" (Summary.ofRows again today).totalTokens (Summary.ofRows first today).totalTokens
+  let own : Std.HashSet String := (∅ : Std.HashSet String).insert "main.jsonl"
+  let rest ← Claude.mirrorRows mirror cache own "s" zone today
+  check "mirror: a copy of a local transcript is left out"
+    ((Summary.ofRows rest today).totalTokens < (Summary.ofRows first today).totalTokens)
+  IO.FS.writeFile (mirror / "p" / "fork.jsonl") (claudeFork ++ "\n" ++ claudeLines ++ "\n")
+  let grown ← Claude.mirrorRows mirror cache {} "s" zone today
+  check "mirror: a file that grew is read again"
+    ((Summary.ofRows grown today).totalTokens ≥ (Summary.ofRows first today).totalTokens)
   IO.FS.removeDirAll dir
 
 def claudeLimitTests : TestM Unit := do

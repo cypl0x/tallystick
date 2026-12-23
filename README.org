@@ -202,7 +202,7 @@ these, since there is no input left that could fail one:
 - *Cached tokens are not counted twice* where a service reports them inside the input:
   =ofInclusive_total= in [[file:Tallystick/Core/Tokens.lean][Tokens.lean]].
 
-What meets the world is tested instead, 156 checks in [[file:Tests.lean][Tests.lean]]: the JSON parser, the formats
+What meets the world is tested instead, 168 checks in [[file:Tests.lean][Tests.lean]]: the JSON parser, the formats
 of the transcripts, files that grow while they are read, the answers of the services (recorded
 ones), and a stand-in for Codex that speaks its protocol.
 
@@ -238,8 +238,12 @@ directories in =~/.config/tallystick/config.json= (or in =collect.claudeDirs= an
 }
 #+end_src
 
-A transcript that is in two directories is counted once. =rsync --inplace= keeps a file's
-identity when it grows, so that only what was appended is read again.
+Such a directory can be many times what one machine has, and it changes only when it is copied
+again. So its sums are kept, and its files are read only when one of them is not what it was:
+with 6.4 GB of another machine's transcripts a measurement still takes 0.15 s. A transcript
+there with the name of one of this machine's is taken for a copy of it and left out.
+=rsync --inplace= keeps a file's identity when it grows, so that only what was appended is read
+again.
 
 The GTK bindings ([[file:Gtk.lean][Gtk.lean]], [[file:c/gtk.c][c/gtk.c]]) cover what a panel needs and no more: windows, the
 layer shell, boxes, labels, meters, buttons, style sheets, timers, file watching, and saving a

@@ -241,8 +241,16 @@ def collect (force : Bool := false) : IO Record := do
   let zone ← localZone
   let now ← now
   let today := Day.ofEpoch now (zone now)
-  let files ← scan ((dir / "projects") :: (← moreDirs "claudeDirs" "TALLYSTICK_CLAUDE_DIRS")) ((← cacheDir) / "claude-index.json")
-  let summary := Summary.ofRows (rows files zone today) today
+  let cache ← cacheDir
+  let files ← scan [dir / "projects"] (cache / "claude-index.json")
+  -- This machine's transcripts are read whenever they grew. Those of other machines are
+  -- copies that change when they are copied again: their rows are kept until then.
+  let own : Std.HashSet String := files.foldl (init := {}) fun s (path, _) =>
+    s.insert (((path : System.FilePath).fileName).getD path)
+  let mut all := rows files zone today
+  for root in ← moreDirs "claudeDirs" "TALLYSTICK_CLAUDE_DIRS" do
+    all := all ++ (← mirrorRows root cache own s!"{today.ord} {zone now}" zone today)
+  let summary := Summary.ofRows all today
   let login ← readLogin dir
   let view ← limits login force
   return {

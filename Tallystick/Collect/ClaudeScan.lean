@@ -312,12 +312,9 @@ partial def transcripts (dir : FilePath) : IO (Array String) := do
     else if e.path.extension == some "jsonl" then out := out.push e.path.toString
   return out.qsort (· < ·)
 
-/-- The facts of every transcript below the directories `projects`, through the index at
-`indexPath`. -/
-def scan (projects : List FilePath) (indexPath : FilePath) : IO (Array (String × FileFacts)) := do
+/-- The facts of the transcripts `files`, through the index at `indexPath`. -/
+def scanFiles (files : Array String) (indexPath : FilePath) : IO (Array (String × FileFacts)) := do
   let index ← loadIndex indexPath
-  let mut files := #[]
-  for dir in projects do files := files ++ (← transcripts dir)
   let mut out := #[]
   let mut changed := files.size != index.size
   for file in files do
@@ -329,6 +326,13 @@ def scan (projects : List FilePath) (indexPath : FilePath) : IO (Array (String �
   if changed then
     try saveIndex indexPath out catch _ => pure ()
   return out
+
+/-- The facts of every transcript below the directories `projects`, through the index at
+`indexPath`. -/
+def scan (projects : List FilePath) (indexPath : FilePath) : IO (Array (String × FileFacts)) := do
+  let mut files := #[]
+  for dir in projects do files := files ++ (← transcripts dir)
+  scanFiles files indexPath
 
 /-! ## From facts to rows -/
 
@@ -378,5 +382,64 @@ def rows (files : Array (String × FileFacts)) (zone : Zone) (today : Day) : Lis
           { day := some (dayOf p.time), session := some p.session, model := p.model.getD "claude"
             prompts := 1 }
   return out.toList
+
+/-! ## Transcripts copied from other machines
+
+A mirror of another machine's transcripts can be many times what this machine has, and it
+changes only when it is copied again. So its rows are kept, a few thousand sums in place of
+every reply, and its files are read only when one of them is not what it was. -/
+
+/-- Rows with the same day, session and model made one. Every sum a summary takes is the same
+afterwards: tokens by model and by day, prompts, and which sessions were in use when. -/
+def compact (rows : List Row) : List Row :=
+  let key (r : Row) : String := s!"{r.day.map (·.ord)}|{r.session}|{r.model}"
+  let merged := rows.foldl (init := (∅ : Std.HashMap String Row)) fun m r =>
+    m.alter (key r) fun
+      | some old => some { old with tokens := old.tokens + r.tokens, prompts := old.prompts + r.prompts }
+      | none => some r
+  (merged.toArray.qsort (·.1 < ·.1)).toList.map (·.2)
+
+def rowJson (r : Row) : Json := Json.mkObj
+  [("d", match r.day with | some d => .num d.ord 0 | none => .null),
+   ("s", match r.session with | some s => .str s | none => .null),
+   ("m", .str r.model),
+   ("t", toJson [r.tokens.input, r.tokens.output, r.tokens.cacheRead, r.tokens.cacheWrite]),
+   ("p", toJson r.prompts)]
+
+def rowOfJson? (j : Json) : Option Row := do
+  let model ← j.strAt? ["m"]
+  let t := (((j.get? "t").bind Json.arr?).getD #[]).map fun n => n.nat?.getD 0
+  some
+    { day := ((j.get? "d").bind Json.int?).map (⟨·⟩), session := j.strAt? ["s"], model
+      tokens := { input := t[0]?.getD 0, output := t[1]?.getD 0, cacheRead := t[2]?.getD 0, cacheWrite := t[3]?.getD 0 }
+      prompts := (j.natAt? ["p"]).getD 0 }
+
+def rowsVersion : Nat := 1
+
+/-- The rows of the transcripts below `root`, a mirror: from `cache` when no file changed
+since they were made, else made again. Files named in `skip` are left out: a transcript with
+the name of one of this machine's is a copy of it. `stamp` is whatever else the rows depend
+on: the day, the time zone. -/
+def mirrorRows (root cache : FilePath) (skip : Std.HashSet String) (stamp : String)
+    (zone : Zone) (today : Day) : IO (List Row) := do
+  let name (path : String) : String := ((path : FilePath).fileName).getD path
+  let files := (← transcripts root).filter fun f => !skip.contains (name f)
+  let mut identity := s!"{rowsVersion} {stamp}\n"
+  for f in files do
+    let id ← try Sys.fileId f catch _ => pure default
+    identity := identity ++ s!"{f} {id.size} {id.mtimeNs} {id.dev} {id.ino}\n"
+  let signature := toString (fnv identity.toUTF8)
+  let tag := toString (fnv root.toString.toUTF8)
+  let rowsPath := cache / s!"claude-rows-{tag}.json"
+  if let some j ← readJson? rowsPath then
+    if j.strAt? ["signature"] == some signature then
+      if let some (.arr rows) := j.get? "rows" then return rows.toList.filterMap rowOfJson?
+  let facts ← scanFiles files (cache / s!"claude-index-{tag}.json")
+  let made := compact (rows facts zone today)
+  try
+    writeAtomic rowsPath <| Json.render <| Json.mkObj
+      [("signature", .str signature), ("rows", .arr (made.toArray.map rowJson))]
+  catch _ => pure ()
+  return made
 
 end Tallystick.Collect.Claude
