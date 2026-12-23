@@ -41,6 +41,8 @@ structure Options where
   window : Bool := false
   /-- Stay when the keyboard goes elsewhere. -/
   stay : Bool := false
+  /-- Never take the keyboard: the panel is for the pointer only, and stays until toggled. -/
+  noKeyboard : Bool := false
   place : Place := {}
   margin : Nat := 8
   width : Nat := 380
@@ -193,7 +195,8 @@ def build (opts : Options) : IO Ui := do
   let layered := !opts.window && opts.shot.isNone && (← Layer.supported)
   trace s!"layer shell {if layered then "in use" else "not in use"}"
   if layered then
-    Layer.init window "tallystick" (overlay := true) (keyboard := .onDemand)
+    Layer.init window "tallystick" (overlay := true)
+      (keyboard := if opts.noKeyboard then .none else .onDemand)
     let p := opts.place
     for (edge, on) in [(Layer.Edge.top, p.top), (.bottom, p.bottom), (.left, p.left), (.right, p.right)] do
       if on then
@@ -233,7 +236,7 @@ def build (opts : Options) : IO Ui := do
   root.append foot
   Window.setChild window root
   Window.onKey window (key ui)
-  if layered && !opts.stay then
+  if layered && !opts.stay && !opts.noKeyboard then
     Window.onActive window fun active => do
       trace s!"keyboard {if active then "here" else "elsewhere"}"
       if !active && (← window.isVisible) then

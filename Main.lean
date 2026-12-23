@@ -22,6 +22,7 @@ Options of `panel`, for the one being started:
   --margin PIXELS   the gap to the screen's edge (8)
   --width PIXELS    (380)
   --stay            stay when the keyboard goes elsewhere
+  --no-keyboard     never take the keyboard: for the pointer only, stays until toggled
   --window          an ordinary window, even where the panel could sit on the desktop
   --demo            made-up records
   --shot FILE       save a picture of the panel and leave; with --scale N (2)
@@ -38,6 +39,7 @@ def panelOptions : List String → Panel.Options → Array String → Except Str
   | "--hidden" :: rest, o, fwd => panelOptions rest { o with hidden := true } fwd
   | "--window" :: rest, o, fwd => panelOptions rest { o with window := true } fwd
   | "--stay" :: rest, o, fwd => panelOptions rest { o with stay := true } fwd
+  | "--no-keyboard" :: rest, o, fwd => panelOptions rest { o with noKeyboard := true } fwd
   | "--agent" :: id :: rest, o, fwd => panelOptions rest { o with agent := some id } fwd
   | "--shot" :: path :: rest, o, fwd => panelOptions rest { o with shot := some path } fwd
   | "--place" :: p :: rest, o, fwd =>
